@@ -20,7 +20,12 @@ import (
 	"github.com/farcloser/gluon/plans/update"
 )
 
-const manifestFlag = "manifest"
+const (
+	manifestFlag        = "manifest"
+	manifestFlagAlias   = "m"
+	manifestFlagUsage   = "Path to images manifest file"
+	manifestFlagDefault = "images.json"
+)
 
 var errPlanFileNotFound = errors.New("plan file not found")
 
@@ -49,22 +54,36 @@ func main() {
 					},
 					&cli.StringFlag{
 						Name:    manifestFlag,
-						Aliases: []string{"m"},
-						Usage:   "Path to images manifest file",
-						Value:   "images.json",
+						Aliases: []string{manifestFlagAlias},
+						Usage:   manifestFlagUsage,
+						Value:   manifestFlagDefault,
 					},
 				},
 				Action: addCommand,
 			},
 			{
-				Name:   "outdated",
-				Usage:  "Check for outdated images in the manifest",
+				Name:  "outdated",
+				Usage: "Check for outdated images in the manifest",
+				Flags: []cli.Flag{
+					&cli.StringFlag{
+						Name:    manifestFlag,
+						Aliases: []string{manifestFlagAlias},
+						Usage:   manifestFlagUsage,
+						Value:   manifestFlagDefault,
+					},
+				},
 				Action: outdatedCommand,
 			},
 			{
 				Name:  "update",
 				Usage: "Update images to latest versions and sync to GHCR",
 				Flags: []cli.Flag{
+					&cli.StringFlag{
+						Name:    manifestFlag,
+						Aliases: []string{manifestFlagAlias},
+						Usage:   manifestFlagUsage,
+						Value:   manifestFlagDefault,
+					},
 					&cli.BoolFlag{
 						Name:    "force",
 						Aliases: []string{"f"},
@@ -79,9 +98,9 @@ func main() {
 				Flags: []cli.Flag{
 					&cli.StringFlag{
 						Name:    manifestFlag,
-						Aliases: []string{"m"},
-						Usage:   "Path to images manifest file",
-						Value:   "images.json",
+						Aliases: []string{manifestFlagAlias},
+						Usage:   manifestFlagUsage,
+						Value:   manifestFlagDefault,
 					},
 				},
 				Action: syncCommand,
@@ -107,20 +126,26 @@ func main() {
 	}
 }
 
-func outdatedCommand(ctx context.Context, _ *cli.Command) error {
-	log.Info().Msg("checking for outdated images")
+func outdatedCommand(ctx context.Context, cmd *cli.Command) error {
+	manifestPath := cmd.String(manifestFlag)
+
+	log.Info().Str("manifest", manifestPath).Msg("checking for outdated images")
 
 	//nolint:wrapcheck
-	return outdated.Execute(ctx)
+	return outdated.Execute(ctx, manifestPath)
 }
 
 func updateCommand(ctx context.Context, cmd *cli.Command) error {
+	manifestPath := cmd.String(manifestFlag)
 	force := cmd.Bool("force")
 
-	log.Info().Bool("force", force).Msg("updating images")
+	log.Info().
+		Str("manifest", manifestPath).
+		Bool("force", force).
+		Msg("updating images")
 
 	//nolint:wrapcheck
-	return update.Execute(ctx, force)
+	return update.Execute(ctx, manifestPath, force)
 }
 
 func syncCommand(ctx context.Context, cmd *cli.Command) error {

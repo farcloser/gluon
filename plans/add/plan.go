@@ -12,7 +12,7 @@ import (
 
 	"github.com/farcloser/quark/sdk"
 
-	helpers2 "github.com/farcloser/gluon/helpers"
+	"github.com/farcloser/gluon/helpers"
 )
 
 const maxTagsToDisplay = 20
@@ -25,8 +25,8 @@ var (
 // Execute adds a new image to the manifest.
 func Execute(ctx context.Context, manifestPath, fromRef, toRef string) error {
 	// Parse source and destination references
-	sourceRef := helpers2.ParseImageReference(fromRef)
-	destRef := helpers2.ParseImageReference(toRef)
+	sourceRef := helpers.ParseImageReference(fromRef)
+	destRef := helpers.ParseImageReference(toRef)
 
 	log.Info().
 		Str("from", sourceRef.FullReference()).
@@ -71,7 +71,7 @@ func Execute(ctx context.Context, manifestPath, fromRef, toRef string) error {
 		Msg("retrieved source digest")
 
 	// Load existing manifest
-	manifest, err := helpers2.LoadImages(manifestPath)
+	manifest, err := helpers.LoadImages(manifestPath)
 	if err != nil {
 		return fmt.Errorf("failed to load manifest: %w", err)
 	}
@@ -88,27 +88,27 @@ func Execute(ctx context.Context, manifestPath, fromRef, toRef string) error {
 	}
 
 	// Create new image entry
-	newImage := helpers2.ContainerImageConfig{
+	newImage := helpers.ContainerImageConfig{
 		Name: sourceRef.ShortName(),
-		Source: helpers2.ImageConfig{
+		Source: helpers.ImageConfig{
 			Domain:  sourceRef.Domain,
 			Name:    sourceRef.Name,
 			Version: sourceRef.Version,
 			Digest:  digest,
 		},
-		Destination: helpers2.ImageConfig{
+		Destination: helpers.ImageConfig{
 			Domain:  destRef.Domain,
 			Name:    destRef.Name,
 			Version: destRef.Version,
 			Digest:  "", // Will be filled after sync
 		},
-		Audit: helpers2.AuditConfig{
+		Audit: helpers.AuditConfig{
 			Enabled:      true,
 			IgnoreChecks: []string{},
 		},
-		Scan: helpers2.ScanConfig{
+		Scan: helpers.ScanConfig{
 			Enabled: true,
-			Severities: []helpers2.SeverityConfig{
+			Severities: []helpers.SeverityConfig{
 				{
 					Level:  "HIGH",
 					Action: "FAIL",
@@ -121,7 +121,7 @@ func Execute(ctx context.Context, manifestPath, fromRef, toRef string) error {
 	manifest.Images = append(manifest.Images, newImage)
 
 	// Save manifest before syncing (with empty destination digest)
-	if err := helpers2.SaveImages(manifestPath, manifest); err != nil {
+	if err := helpers.SaveImages(manifestPath, manifest); err != nil {
 		return fmt.Errorf("failed to save manifest: %w", err)
 	}
 
@@ -137,7 +137,7 @@ func Execute(ctx context.Context, manifestPath, fromRef, toRef string) error {
 		Msg("syncing image to destination")
 
 	// Get registry credentials
-	sourceCreds, destCreds, err := helpers2.GetRegistryCredentials(ctx)
+	sourceCreds, destCreds, err := helpers.GetRegistryCredentials(ctx)
 	if err != nil {
 		return fmt.Errorf("failed to retrieve registry credentials: %w", err)
 	}
@@ -146,7 +146,7 @@ func Execute(ctx context.Context, manifestPath, fromRef, toRef string) error {
 	syncPlan := sdk.NewPlan("add-sync-audit-scan")
 
 	// Configure registries
-	helpers2.ConfigureRegistries(syncPlan, sourceCreds, destCreds)
+	helpers.ConfigureRegistries(syncPlan, sourceCreds, destCreds)
 
 	// Create source image (using the digest we just fetched)
 	sourceImage := sdk.NewImage(sourceRef.Name).
@@ -169,7 +169,7 @@ func Execute(ctx context.Context, manifestPath, fromRef, toRef string) error {
 
 	// Add audit and scan operations
 	img := &manifest.Images[len(manifest.Images)-1] // Reference to the newly added image
-	helpers2.AddAuditAndScan(syncPlan, img, syncedDestImage)
+	helpers.AddAuditAndScan(syncPlan, img, syncedDestImage)
 
 	// Execute sync plan
 	log.Info().Msg("executing sync, audit, and scan")
@@ -182,7 +182,7 @@ func Execute(ctx context.Context, manifestPath, fromRef, toRef string) error {
 	manifest.Images[len(manifest.Images)-1].Destination.Digest = syncedDestImage.Digest()
 
 	// Save manifest with destination digest
-	if err := helpers2.SaveImages(manifestPath, manifest); err != nil {
+	if err := helpers.SaveImages(manifestPath, manifest); err != nil {
 		return fmt.Errorf("failed to save manifest with destination digest: %w", err)
 	}
 

@@ -19,15 +19,15 @@ import (
 
 	"github.com/farcloser/quark/sdk"
 
-	helpers2 "github.com/farcloser/gluon/helpers"
+	"github.com/farcloser/gluon/helpers"
 )
 
 // Execute runs the update plan with optional force flag.
-func Execute(ctx context.Context, force bool) error {
+func Execute(ctx context.Context, manifestPath string, force bool) error {
 	// ===========================================
 	// LOAD IMAGES MANIFEST
 	// ===========================================
-	manifest, err := helpers2.LoadImages("images.json")
+	manifest, err := helpers.LoadImages(manifestPath)
 	if err != nil {
 		log.Fatal().Err(err).Msg("Failed to load images manifest")
 	}
@@ -36,7 +36,7 @@ func Execute(ctx context.Context, force bool) error {
 	// RETRIEVE CREDENTIALS FROM 1PASSWORD
 	// ===========================================
 
-	sourceCreds, destCreds, err := helpers2.GetRegistryCredentials(ctx)
+	sourceCreds, destCreds, err := helpers.GetRegistryCredentials(ctx)
 	if err != nil {
 		log.Fatal().Err(err).Msg("Failed to retrieve registry credentials")
 	}
@@ -47,7 +47,7 @@ func Execute(ctx context.Context, force bool) error {
 	plan := sdk.NewPlan("update-and-sync")
 
 	// Configure registries
-	helpers2.ConfigureRegistries(plan, sourceCreds, destCreds)
+	helpers.ConfigureRegistries(plan, sourceCreds, destCreds)
 
 	// Build version checks for all images
 	type imageCheck struct {
@@ -91,13 +91,13 @@ func Execute(ctx context.Context, force bool) error {
 	syncPlan := sdk.NewPlan("sync-audit-scan")
 
 	// Re-configure registries for sync plan
-	helpers2.ConfigureRegistries(syncPlan, sourceCreds, destCreds)
+	helpers.ConfigureRegistries(syncPlan, sourceCreds, destCreds)
 
 	updatedCount := 0
 	skippedPinned := 0
 	skippedMismatch := 0
 
-	var syncs []helpers2.ImageSync
+	var syncs []helpers.ImageSync
 
 	for _, check := range checks {
 		img := &manifest.Images[check.index]
@@ -162,13 +162,13 @@ func Execute(ctx context.Context, force bool) error {
 			Build()
 
 		// Store reference for post-execution digest update
-		syncs = append(syncs, helpers2.ImageSync{
+		syncs = append(syncs, helpers.ImageSync{
 			Index:       check.index,
 			SyncedImage: syncedDestImage,
 		})
 
 		// Add audit and scan operations
-		helpers2.AddAuditAndScan(syncPlan, img, syncedDestImage)
+		helpers.AddAuditAndScan(syncPlan, img, syncedDestImage)
 
 		updatedCount++
 	}
@@ -185,7 +185,7 @@ func Execute(ctx context.Context, force bool) error {
 		}
 
 		// Update and save manifest with new digests
-		if err := helpers2.UpdateAndSaveManifest("images.json", manifest, syncs); err != nil {
+		if err := helpers.UpdateAndSaveManifest(manifestPath, manifest, syncs); err != nil {
 			log.Fatal().Err(err).Msg("Failed to save manifest")
 		}
 

@@ -25,11 +25,11 @@ import (
 )
 
 // Execute runs the outdated check plan.
-func Execute(ctx context.Context) error {
+func Execute(ctx context.Context, manifestPath string) error {
 	// ===========================================
 	// LOAD IMAGES MANIFEST
 	// ===========================================
-	manifest, err := helpers.LoadImages("images.json")
+	manifest, err := helpers.LoadImages(manifestPath)
 	if err != nil {
 		log.Fatal().Err(err).Msg("Failed to load images manifest")
 	}
