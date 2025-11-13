@@ -1,3 +1,4 @@
+// Package helpers provides a couple of high-level functions for the plans
 package helpers
 
 import (
@@ -5,10 +6,9 @@ import (
 	"fmt"
 	"os"
 
+	"github.com/farcloser/quark/filesystem"
 	"github.com/farcloser/quark/sdk"
 )
-
-const manifestFilePermission = 0o600 // Read/write for owner only
 
 // ContainerImageConfig represents the complete configuration for a container image.
 type ContainerImageConfig struct {
@@ -46,20 +46,21 @@ type SeverityConfig struct {
 	Action sdk.ScanAction   `json:"action"` // e.g., "fail", "warn"
 }
 
-// ImagesManifest contains all image configurations.
-type ImagesManifest struct {
-	Images []ContainerImageConfig `json:"images"`
+// GluonManifest contains all image configurations.
+type GluonManifest struct {
+	Credentials []string               `json:"credentials"`
+	Images      []ContainerImageConfig `json:"images"`
 }
 
-// LoadImages loads the images manifest from a JSON file.
-func LoadImages(filepath string) (*ImagesManifest, error) {
+// Load loads the images manifest from a JSON file.
+func Load(filepath string) (*GluonManifest, error) {
 	// #nosec G304 -- filepath is user-provided manifest path, reading manifests is required functionality
 	data, err := os.ReadFile(filepath)
 	if err != nil {
 		return nil, fmt.Errorf("failed to read images manifest: %w", err)
 	}
 
-	var manifest ImagesManifest
+	var manifest GluonManifest
 	if err := json.Unmarshal(data, &manifest); err != nil {
 		return nil, fmt.Errorf("failed to parse images manifest: %w", err)
 	}
@@ -67,14 +68,14 @@ func LoadImages(filepath string) (*ImagesManifest, error) {
 	return &manifest, nil
 }
 
-// SaveImages saves the images manifest to a JSON file.
-func SaveImages(filepath string, manifest *ImagesManifest) error {
+// Save saves the images manifest to a JSON file.
+func Save(filepath string, manifest *GluonManifest) error {
 	data, err := json.MarshalIndent(manifest, "", "  ")
 	if err != nil {
 		return fmt.Errorf("failed to marshal images manifest: %w", err)
 	}
 
-	if err := os.WriteFile(filepath, data, manifestFilePermission); err != nil {
+	if err := os.WriteFile(filepath, data, filesystem.FilePermissionsPrivate); err != nil {
 		return fmt.Errorf("failed to write images manifest: %w", err)
 	}
 

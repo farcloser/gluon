@@ -24,7 +24,7 @@ const (
 	manifestFlag        = "manifest"
 	manifestFlagAlias   = "m"
 	manifestFlagUsage   = "Path to images manifest file"
-	manifestFlagDefault = "images.json"
+	manifestFlagDefault = "gluon.json"
 )
 
 var errPlanFileNotFound = errors.New("plan file not found")

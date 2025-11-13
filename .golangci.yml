@@ -71,8 +71,8 @@ linters:
       rules:
         - name: add-constant
           arguments:
-            - allowInts: "0,1,2,3,-1"
-              allowStrs: '"op://","","%w: %q","%w: %w","%w: %s"," "'
+            - allowInts: "0,1,2,3,4,-1"
+              allowStrs: '"op://","","%w: %q","%w: %w","%w: %s"," ","-","`","\n"'
         - name: function-length
           arguments: [100, 0]
         - name: cognitive-complexity

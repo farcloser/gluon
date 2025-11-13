@@ -5,7 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"sort"
+	"slices"
 
 	"github.com/manifoldco/promptui"
 	"github.com/rs/zerolog/log"
@@ -15,7 +15,9 @@ import (
 	"github.com/farcloser/gluon/helpers"
 )
 
-const maxTagsToDisplay = 20
+const (
+	tagsListSize = 20
+)
 
 var (
 	errNoTagsFound        = errors.New("no tags found for repository")
@@ -25,81 +27,78 @@ var (
 // Execute adds a new image to the manifest.
 func Execute(ctx context.Context, manifestPath, fromRef, toRef string) error {
 	// Parse source and destination references
-	sourceRef := helpers.ParseImageReference(fromRef)
-	destRef := helpers.ParseImageReference(toRef)
-
-	log.Info().
-		Str("from", sourceRef.FullReference()).
-		Str("to", destRef.FullReference()).
-		Msg("adding image to manifest")
-
-	// If source version is "latest", prompt user to select from available tags
-	if sourceRef.Version == "latest" {
-		selectedTag, err := promptTagSelection(ctx, sourceRef.Domain, sourceRef.Name)
-		if err != nil {
-			return fmt.Errorf("failed to select tag: %w", err)
-		}
-
-		sourceRef.Version = selectedTag
-		log.Info().Str("selected", selectedTag).Msg("tag selected")
-	}
-
-	// Get source registry credentials
-	sourceSecrets, err := sdk.GetSecret(ctx, "op://Security (build)/deploy.docker.io.ro",
-		[]string{"username", "password", "domain"})
+	sourceImg, err := sdk.NewImage(fromRef).Build()
 	if err != nil {
-		return fmt.Errorf("failed to retrieve source registry credentials: %w", err)
+		return fmt.Errorf("failed to parse source image reference: %w", err)
 	}
 
-	// Create plan and registry for accessing registry methods
-	plan := sdk.NewPlan("add-helper")
-	srcRegistry := plan.Registry(sourceRef.Domain).
-		Username(sourceSecrets["username"]).
-		Password(sourceSecrets["password"]).
-		Build()
-
-	// Get digest for the selected source tag
-	sourceFullRef := sourceRef.FullReference()
-
-	digest, err := srcRegistry.GetDigest(sourceFullRef)
+	destImg, err := sdk.NewImage(toRef).Build()
 	if err != nil {
-		return fmt.Errorf("failed to get digest for %s: %w", sourceFullRef, err)
+		return fmt.Errorf("failed to parse destination image reference: %w", err)
 	}
 
-	log.Info().
-		Str("digest", digest).
-		Msg("retrieved source digest")
-
-	// Load existing manifest
-	manifest, err := helpers.LoadImages(manifestPath)
+	// Load manifest
+	manifest, err := helpers.Load(manifestPath)
 	if err != nil {
 		return fmt.Errorf("failed to load manifest: %w", err)
 	}
 
+	// Create plan and configure registries
+	plan := sdk.NewPlan("add-helper")
+	helpers.ConfigureRegistries(ctx, plan, manifest.Credentials)
+
+	// Extract image components
+	sourceVersion := sourceImg.Version()
+	sourceDomain := sourceImg.Domain()
+	sourcePath := sourceImg.Path()
+	destDomain := destImg.Domain()
+	destPath := destImg.Path()
+	destVersion := destImg.Version()
+
+	// Build source registry
+	srcRegistry, err := plan.Registry(sourceImg.Domain()).Build()
+	if err != nil {
+		return fmt.Errorf("failed to build source registry: %w", err)
+	}
+
+	// If source version is "latest", prompt user to select from available tags
+	if sourceVersion == "" || sourceVersion == "latest" {
+		sourceVersion, err = promptTagSelection(ctx, srcRegistry, sourcePath)
+		if err != nil {
+			return fmt.Errorf("failed to select tag: %w", err)
+		}
+	}
+
 	// Check if image already exists (based on source domain+name and destination domain+name)
 	for _, img := range manifest.Images {
-		if img.Source.Domain == sourceRef.Domain &&
-			img.Source.Name == sourceRef.Name &&
-			img.Destination.Domain == destRef.Domain &&
-			img.Destination.Name == destRef.Name {
+		if img.Source.Domain == sourceDomain &&
+			img.Source.Name == sourcePath &&
+			img.Destination.Domain == destDomain &&
+			img.Destination.Name == destPath {
 			return fmt.Errorf("%w: from=%s/%s to=%s/%s",
-				errImageAlreadyExists, sourceRef.Domain, sourceRef.Name, destRef.Domain, destRef.Name)
+				errImageAlreadyExists, sourceDomain, sourcePath, destDomain, destPath)
 		}
+	}
+
+	// Get digest for the selected source tag
+	digest, err := srcRegistry.GetDigest(ctx, sourcePath, sourceVersion)
+	if err != nil {
+		return fmt.Errorf("failed to get digest for %s/%s:%s: %w", sourceDomain, sourcePath, sourceVersion, err)
 	}
 
 	// Create new image entry
 	newImage := helpers.ContainerImageConfig{
-		Name: sourceRef.ShortName(),
+		Name: sourcePath,
 		Source: helpers.ImageConfig{
-			Domain:  sourceRef.Domain,
-			Name:    sourceRef.Name,
-			Version: sourceRef.Version,
+			Domain:  sourceDomain,
+			Name:    sourcePath,
+			Version: sourceVersion,
 			Digest:  digest,
 		},
 		Destination: helpers.ImageConfig{
-			Domain:  destRef.Domain,
-			Name:    destRef.Name,
-			Version: destRef.Version,
+			Domain:  destDomain,
+			Name:    destPath,
+			Version: destVersion,
 			Digest:  "", // Will be filled after sync
 		},
 		Audit: helpers.AuditConfig{
@@ -110,8 +109,8 @@ func Execute(ctx context.Context, manifestPath, fromRef, toRef string) error {
 			Enabled: true,
 			Severities: []helpers.SeverityConfig{
 				{
-					Level:  "HIGH",
-					Action: "FAIL",
+					Level:  sdk.SeverityHigh,
+					Action: sdk.ActionError,
 				},
 			},
 		},
@@ -119,124 +118,78 @@ func Execute(ctx context.Context, manifestPath, fromRef, toRef string) error {
 
 	// Add to manifest
 	manifest.Images = append(manifest.Images, newImage)
-
 	// Save manifest before syncing (with empty destination digest)
-	if err := helpers.SaveImages(manifestPath, manifest); err != nil {
+	if err := helpers.Save(manifestPath, manifest); err != nil {
 		return fmt.Errorf("failed to save manifest: %w", err)
 	}
 
-	log.Info().
-		Str("name", newImage.Name).
-		Msg("✓ Image added to manifest")
-
-	// ===========================================
-	// SYNC, AUDIT, AND SCAN THE IMAGE
-	// ===========================================
-	log.Info().
-		Str("name", newImage.Name).
-		Msg("syncing image to destination")
-
-	// Get registry credentials
-	sourceCreds, destCreds, err := helpers.GetRegistryCredentials(ctx)
-	if err != nil {
-		return fmt.Errorf("failed to retrieve registry credentials: %w", err)
-	}
-
-	// Create sync plan
-	syncPlan := sdk.NewPlan("add-sync-audit-scan")
-
-	// Configure registries
-	helpers.ConfigureRegistries(syncPlan, sourceCreds, destCreds)
-
-	// Create source image (using the digest we just fetched)
-	sourceImage := sdk.NewImage(sourceRef.Name).
-		Domain(sourceRef.Domain).
-		Version(sourceRef.Version).
+	// Rebuild source image with digest for sync operation
+	sourceImg, err = sdk.NewImage(sourcePath).
+		Domain(sourceDomain).
+		Version(sourceVersion).
 		Digest(digest).
 		Build()
-
-	// Create destination image
-	destImage := sdk.NewImage(destRef.Name).
-		Domain(destRef.Domain).
-		Version(destRef.Version).
-		Build()
+	if err != nil {
+		return fmt.Errorf("failed to build source image with digest: %w", err)
+	}
 
 	// Add sync operation
-	syncedDestImage := syncPlan.Sync(newImage.Name + "-sync").
-		Source(sourceImage).
-		Destination(destImage).
+	syncedDestImage, err := plan.Sync("Syncing new image").
+		Source(sourceImg).
+		Destination(destImg).
 		Build()
+	if err != nil {
+		return fmt.Errorf("failed to build sync operation: %w", err)
+	}
 
 	// Add audit and scan operations
 	img := &manifest.Images[len(manifest.Images)-1] // Reference to the newly added image
-	helpers.AddAuditAndScan(syncPlan, img, syncedDestImage)
+	helpers.AddAuditAndScan(plan, img, syncedDestImage, destImg)
 
-	// Execute sync plan
+	// Execute plan
 	log.Info().Msg("executing sync, audit, and scan")
 
-	if err := syncPlan.Execute(ctx); err != nil {
-		return fmt.Errorf("sync plan execution failed: %w", err)
+	if err := plan.Execute(ctx); err != nil {
+		return fmt.Errorf("plan execution failed: %w", err)
 	}
 
 	// Update manifest with destination digest
-	manifest.Images[len(manifest.Images)-1].Destination.Digest = syncedDestImage.Digest()
+	manifest.Images[len(manifest.Images)-1].Destination.Digest = destImg.Digest()
 
 	// Save manifest with destination digest
-	if err := helpers.SaveImages(manifestPath, manifest); err != nil {
+	if err := helpers.Save(manifestPath, manifest); err != nil {
 		return fmt.Errorf("failed to save manifest with destination digest: %w", err)
 	}
 
 	log.Info().
 		Str("name", newImage.Name).
 		Str("source_digest", digest).
-		Str("destination_digest", syncedDestImage.Digest()).
+		Str("destination_digest", destImg.Digest()).
 		Msg("✓ Image synced, audited, scanned, and manifest updated with destination digest")
 
 	return nil
 }
 
-// promptTagSelection prompts the user to select a tag from the last 20 available tags.
-func promptTagSelection(ctx context.Context, domain, name string) (string, error) {
-	// Get registry credentials
-	secrets, err := sdk.GetSecret(ctx, "op://Security (build)/deploy.docker.io.ro",
-		[]string{"username", "password", "domain"})
-	if err != nil {
-		return "", fmt.Errorf("failed to retrieve registry credentials: %w", err)
-	}
-
-	// Create plan and registry for accessing registry methods
-	plan := sdk.NewPlan("tag-selector-helper")
-	reg := plan.Registry(domain).
-		Username(secrets["username"]).
-		Password(secrets["password"]).
-		Build()
-
+// promptTagSelection prompts the user to select a tag from all available tags.
+func promptTagSelection(ctx context.Context, reg *sdk.Registry, name string) (string, error) {
 	// List all tags
-	repository := domain + "/" + name
-
-	allTags, err := reg.ListTags(repository)
+	allTags, err := reg.ListTags(ctx, name)
 	if err != nil {
 		return "", fmt.Errorf("failed to list tags: %w", err)
 	}
 
 	if len(allTags) == 0 {
-		return "", fmt.Errorf("%w: %s", errNoTagsFound, repository)
+		return "", fmt.Errorf("%w: %s", errNoTagsFound, name)
 	}
 
-	// Sort tags alphabetically (descending to get newest-ish first)
-	sort.Sort(sort.Reverse(sort.StringSlice(allTags)))
-
-	// Take last maxTagsToDisplay tags
-	displayTags := allTags
-	if len(allTags) > maxTagsToDisplay {
-		displayTags = allTags[:maxTagsToDisplay]
-	}
+	// Reverse the list to show tags in reverse alphabetical order
+	slices.Reverse(allTags)
 
 	// Prompt user to select
 	prompt := promptui.Select{
 		Label: "Select tag",
-		Items: displayTags,
-		Size:  maxTagsToDisplay,
+		Items: allTags,
+		Size:  tagsListSize, // Number of items visible in the scrollable list
 	}
 
 	_, result, err := prompt.Run()

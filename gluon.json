@@ -1,0 +1,613 @@
+{
+  "credentials": [
+    "op://Security (build)/deploy.docker.io.ro",
+    "op://Security (build)/deploy.registry.rw"
+  ],
+  "images": [
+    {
+      "name": "vector",
+      "source": {
+        "domain": "docker.io",
+        "name": "timberio/vector",
+        "version": "0.51.0-distroless-static",
+        "digest": "sha256:35537f38674574745eb8082b4540f094a976236cb3e0556a01800cc0a1740896"
+      },
+      "destination": {
+        "domain": "ghcr.io",
+        "name": "farcloser/vector",
+        "version": "v0",
+        "digest": "sha256:fa40cdc7e01508abc61da687784457e591b9e430aadd8a6b275f0042ac979734"
+      },
+      "audit": {
+        "enabled": false,
+        "ignoreChecks": [
+          "CIS-DI-0005",
+          "CIS-DI-0006"
+        ]
+      },
+      "scan": {
+        "enabled": false,
+        "severities": [
+          {
+            "level": "CRITICAL",
+            "action": "error"
+          },
+          {
+            "level": "HIGH",
+            "action": "warn"
+          }
+        ]
+      }
+    },
+    {
+      "name": "caddy",
+      "source": {
+        "domain": "docker.io",
+        "name": "caddy",
+        "version": "2.10.2-alpine",
+        "digest": "sha256:953131cfea8e12bfe1c631a36308e9660e4389f0c3dfb3be957044d3ac92d446"
+      },
+      "destination": {
+        "domain": "ghcr.io",
+        "name": "farcloser/caddy",
+        "version": "v2",
+        "digest": "sha256:47ff1754ab3210cefbb4287d840bd091e8eac9981dbe2a92b0ab2a3222721d22"
+      },
+      "audit": {
+        "enabled": false,
+        "ignoreChecks": [
+          "CIS-DI-0005",
+          "CIS-DI-0006",
+          "CIS-DI-0001"
+        ]
+      },
+      "scan": {
+        "enabled": false,
+        "severities": [
+          {
+            "level": "CRITICAL",
+            "action": "error"
+          },
+          {
+            "level": "HIGH",
+            "action": "warn"
+          }
+        ]
+      }
+    },
+    {
+      "name": "onepassword",
+      "source": {
+        "domain": "docker.io",
+        "name": "1password/scim",
+        "version": "v2.9.13",
+        "digest": "sha256:2d2ea2c68562a67eb074f6a8783ef13b3754489c34b5a1e0dcf4e0267c77ffa5"
+      },
+      "destination": {
+        "domain": "ghcr.io",
+        "name": "farcloser/onepassword",
+        "version": "v2",
+        "digest": "sha256:4aee40fbb55a3281c9899c455d841b43171005eaa01a119e1fd06e1d9f74bf34"
+      },
+      "audit": {
+        "enabled": false,
+        "ignoreChecks": [
+          "CIS-DI-0005",
+          "CIS-DI-0006"
+        ]
+      },
+      "scan": {
+        "enabled": false,
+        "severities": [
+          {
+            "level": "CRITICAL",
+            "action": "error"
+          },
+          {
+            "level": "HIGH",
+            "action": "warn"
+          }
+        ]
+      }
+    },
+    {
+      "name": "redis",
+      "source": {
+        "domain": "docker.io",
+        "name": "redis",
+        "version": "8.2.3",
+        "digest": "sha256:5c7c0445ed86918cb9efb96d95a6bfc03ed2059fe2c5f02b4d74f477ffe47915"
+      },
+      "destination": {
+        "domain": "ghcr.io",
+        "name": "farcloser/redis",
+        "version": "v8",
+        "digest": "sha256:d3f2f113e5240400cbf6a73dcd4afb82acbf0f5c18ac182f6dd98d84b73b9427"
+      },
+      "audit": {
+        "enabled": false,
+        "ignoreChecks": [
+          "CIS-DI-0005",
+          "CIS-DI-0006",
+          "CIS-DI-0001"
+        ]
+      },
+      "scan": {
+        "enabled": false,
+        "severities": [
+          {
+            "level": "CRITICAL",
+            "action": "error"
+          },
+          {
+            "level": "HIGH",
+            "action": "warn"
+          }
+        ]
+      }
+    },
+    {
+      "name": "node",
+      "source": {
+        "domain": "docker.io",
+        "name": "library/node",
+        "version": "22-trixie-slim",
+        "digest": "sha256:fbc210eeeb62994a644bf898574bbe2989089f17bc37fadbeaf717a6f59dc366",
+        "pinned": true
+      },
+      "destination": {
+        "domain": "ghcr.io",
+        "name": "farcloser/node",
+        "version": "v22",
+        "digest": "sha256:a79117c17012ca2f3e346c8b90b8a312edd3a506bfbd8615d5bc14db146a12a5"
+      },
+      "audit": {
+        "enabled": false,
+        "ignoreChecks": [
+          "CIS-DI-0005",
+          "CIS-DI-0006",
+          "CIS-DI-0001"
+        ]
+      },
+      "scan": {
+        "enabled": false,
+        "severities": [
+          {
+            "level": "CRITICAL",
+            "action": "error"
+          },
+          {
+            "level": "HIGH",
+            "action": "warn"
+          }
+        ]
+      }
+    },
+    {
+      "name": "golang",
+      "source": {
+        "domain": "docker.io",
+        "name": "library/golang",
+        "version": "1.25.4-trixie",
+        "digest": "sha256:27e1c927a07ed2c7295d39941d6d881424739dbde9ae3055d0d3013699ed35e8"
+      },
+      "destination": {
+        "domain": "ghcr.io",
+        "name": "farcloser/golang",
+        "version": "v1.25",
+        "digest": "sha256:102ab740abb29bdca9a25086675f06356673e6d2001f63f47b596f02749a1e06"
+      },
+      "audit": {
+        "enabled": false,
+        "ignoreChecks": [
+          "CIS-DI-0005",
+          "CIS-DI-0006",
+          "DKL-DI-0005",
+          "CIS-DI-0001"
+        ]
+      },
+      "scan": {
+        "enabled": false,
+        "severities": [
+          {
+            "level": "CRITICAL",
+            "action": "error"
+          },
+          {
+            "level": "HIGH",
+            "action": "warn"
+          }
+        ]
+      }
+    },
+    {
+      "name": "alloy",
+      "source": {
+        "domain": "docker.io",
+        "name": "grafana/alloy",
+        "version": "v1.11.3",
+        "digest": "sha256:8c7256f412feb9f5f48f9f6f9394dc97ca887f63dea9304f347970ecc1787669"
+      },
+      "destination": {
+        "domain": "ghcr.io",
+        "name": "farcloser/alloy",
+        "version": "v1",
+        "digest": "sha256:09a5fe63a51753ef5604f633e7aedccab4b6080ff3c43a940706afe164814c61"
+      },
+      "audit": {
+        "enabled": false,
+        "ignoreChecks": [
+          "CIS-DI-0005",
+          "CIS-DI-0006",
+          "CIS-DI-0001"
+        ]
+      },
+      "scan": {
+        "enabled": false,
+        "severities": [
+          {
+            "level": "CRITICAL",
+            "action": "error"
+          },
+          {
+            "level": "HIGH",
+            "action": "warn"
+          }
+        ]
+      }
+    },
+    {
+      "name": "debian",
+      "source": {
+        "domain": "docker.io",
+        "name": "library/debian",
+        "version": "trixie-20251020-slim",
+        "digest": "sha256:66b37a5078a77098bfc80175fb5eb881a3196809242fd295b25502854e12cbec"
+      },
+      "destination": {
+        "domain": "ghcr.io",
+        "name": "farcloser/debian",
+        "version": "v13",
+        "digest": "sha256:c9ceb7b516449d657ad52c524948adb699a5a21fa44f3a5d3b4fb4ab2a0d7c27"
+      },
+      "audit": {
+        "enabled": false,
+        "ignoreChecks": [
+          "CIS-DI-0001"
+        ]
+      },
+      "scan": {
+        "enabled": false,
+        "severities": [
+          {
+            "level": "HIGH",
+            "action": "error"
+          }
+        ]
+      }
+    },
+    {
+      "name": "homeassistant/home-assistant",
+      "source": {
+        "domain": "docker.io",
+        "name": "homeassistant/home-assistant",
+        "version": "2025.11.1",
+        "digest": "sha256:c11dd7c74039223c43079d700aa559d6dc61e8e0b38a08d651f91d1bc550cff5"
+      },
+      "destination": {
+        "domain": "ghcr.io",
+        "name": "farcloser/home-assistant",
+        "version": "v2025",
+        "digest": "sha256:623cb5ffe76c01811056bb8c730dcce2a570b35bcd14a17271a778aae7c7de88"
+      },
+      "audit": {
+        "enabled": false,
+        "ignoreChecks": [
+          "CIS-DI-0010",
+          "DKL-DI-0004",
+          "CIS-DI-0001"
+        ]
+      },
+      "scan": {
+        "enabled": false,
+        "severities": [
+          {
+            "level": "HIGH",
+            "action": "error"
+          }
+        ]
+      }
+    },
+    {
+      "name": "dubodubonduponey/airplay",
+      "source": {
+        "domain": "docker.io",
+        "name": "dubodubonduponey/airplay",
+        "version": "bookworm-2025-05-01",
+        "digest": "sha256:8d7cce74aa587a66f28aea82facf740dbf5d6cb3a0c76edf6fde54a145ba142c"
+      },
+      "destination": {
+        "domain": "ghcr.io",
+        "name": "farcloser/airplay",
+        "version": "v2025",
+        "digest": "sha256:0c23c06b908e8bc83ce7f1bc496ad1726cbad63115313bf4ff06479e9873b7cc"
+      },
+      "audit": {
+        "enabled": false,
+        "ignoreChecks": []
+      },
+      "scan": {
+        "enabled": false,
+        "severities": [
+          {
+            "level": "HIGH",
+            "action": "error"
+          }
+        ]
+      }
+    },
+    {
+      "name": "dubodubonduponey/dns",
+      "source": {
+        "domain": "docker.io",
+        "name": "dubodubonduponey/dns",
+        "version": "bookworm-2025-05-01",
+        "digest": "sha256:214be9112b7a495a8345125e0b4dad79aa60ad9efc6e162fc514bb508153b683"
+      },
+      "destination": {
+        "domain": "ghcr.io",
+        "name": "farcloser/dns",
+        "version": "v2025",
+        "digest": "sha256:379991575a5829cef5bf9eca6111e90e01e04654b37117db0ba84d055a9f22a7"
+      },
+      "audit": {
+        "enabled": false,
+        "ignoreChecks": []
+      },
+      "scan": {
+        "enabled": false,
+        "severities": [
+          {
+            "level": "HIGH",
+            "action": "error"
+          }
+        ]
+      }
+    },
+    {
+      "name": "library/eclipse-mosquitto",
+      "source": {
+        "domain": "docker.io",
+        "name": "library/eclipse-mosquitto",
+        "version": "2.0.22",
+        "digest": "sha256:fd9982f5ed92a6c2a90805601d2275f8fbd7f2d47c4cb3836f7db0bdc7a91bec"
+      },
+      "destination": {
+        "domain": "ghcr.io",
+        "name": "farcloser/mqtt-broker",
+        "version": "v2",
+        "digest": "sha256:d0d0cac2a3987ad0fc823ee656aed7d3d8bfc90e1358a755e85a0a99752f92e0"
+      },
+      "audit": {
+        "enabled": false,
+        "ignoreChecks": []
+      },
+      "scan": {
+        "enabled": false,
+        "severities": [
+          {
+            "level": "HIGH",
+            "action": "error"
+          }
+        ]
+      }
+    },
+    {
+      "name": "dubodubonduponey/plex",
+      "source": {
+        "domain": "docker.io",
+        "name": "dubodubonduponey/plex",
+        "version": "bookworm-2025-05-01",
+        "digest": "sha256:9347621562bbc64ad64ee3148f6a0d3392b8d7acdd57f796890cdac25b0e736c"
+      },
+      "destination": {
+        "domain": "ghcr.io",
+        "name": "farcloser/plex",
+        "version": "v2025",
+        "digest": "sha256:09a82a315ed64b8be9214a82e52ee0b05a4b18980f975147dbdc4dc71cf5311d"
+      },
+      "audit": {
+        "enabled": false,
+        "ignoreChecks": []
+      },
+      "scan": {
+        "enabled": false,
+        "severities": [
+          {
+            "level": "HIGH",
+            "action": "error"
+          }
+        ]
+      }
+    },
+    {
+      "name": "dubodubonduponey/cups",
+      "source": {
+        "domain": "docker.io",
+        "name": "dubodubonduponey/cups",
+        "version": "bookworm-2025-05-01",
+        "digest": "sha256:b5f2e0b02981dc9ff87689796ff559c985f3c3fd9195fb656bd0a01108934c4a"
+      },
+      "destination": {
+        "domain": "ghcr.io",
+        "name": "farcloser/cups",
+        "version": "v2025",
+        "digest": "sha256:d8311f2fc96f8d330cc377c00af7233ecf4c9bd6e439726adaa99439c1d15680"
+      },
+      "audit": {
+        "enabled": false,
+        "ignoreChecks": []
+      },
+      "scan": {
+        "enabled": false,
+        "severities": [
+          {
+            "level": "HIGH",
+            "action": "error"
+          }
+        ]
+      }
+    },
+    {
+      "name": "dubodubonduponey/roon",
+      "source": {
+        "domain": "docker.io",
+        "name": "dubodubonduponey/roon",
+        "version": "server-bookworm-2025-05-01",
+        "digest": "sha256:b27fee87eb8046cddb0c94d4f446577c277d3a21c5ffd8840131f3f99e93a4a0"
+      },
+      "destination": {
+        "domain": "ghcr.io",
+        "name": "farcloser/roon",
+        "version": "v2025",
+        "digest": "sha256:b27fee87eb8046cddb0c94d4f446577c277d3a21c5ffd8840131f3f99e93a4a0"
+      },
+      "audit": {
+        "enabled": true,
+        "ignoreChecks": [
+          "CIS-DI-0009",
+          "CIS-DI-0010"
+        ]
+      },
+      "scan": {
+        "enabled": false,
+        "severities": [
+          {
+            "level": "HIGH",
+            "action": "error"
+          }
+        ]
+      }
+    },
+    {
+      "name": "dubodubonduponey/roon",
+      "source": {
+        "domain": "docker.io",
+        "name": "dubodubonduponey/roon",
+        "version": "bridge-bookworm-2025-05-01",
+        "digest": "sha256:f4622eea8f5685eca61cd83939cb1384d358f65314f3f6bf1972766eeb0407a8"
+      },
+      "destination": {
+        "domain": "ghcr.io",
+        "name": "farcloser/raat",
+        "version": "v2025",
+        "digest": "sha256:e86c2525abb0fba6470ad2ee3d45177d8506e71fc3defc9f8ffcdd3127f97e8f"
+      },
+      "audit": {
+        "enabled": true,
+        "ignoreChecks": [
+          "CIS-DI-0009"
+        ]
+      },
+      "scan": {
+        "enabled": false,
+        "severities": [
+          {
+            "level": "HIGH",
+            "action": "error"
+          }
+        ]
+      }
+    },
+    {
+      "name": "dubodubonduponey/router",
+      "source": {
+        "domain": "docker.io",
+        "name": "dubodubonduponey/router",
+        "version": "bookworm-2025-05-01",
+        "digest": "sha256:4b2c2bfca5ab72a9b13e94528f5ea9bc668b06ac34ba8d80e8c47e085b3f82b1"
+      },
+      "destination": {
+        "domain": "ghcr.io",
+        "name": "farcloser/router",
+        "version": "v2025",
+        "digest": "sha256:57391e884ef92893c7fb90042d940ee6caddff6eae344f1dc2e2379b8150e1fe"
+      },
+      "audit": {
+        "enabled": true,
+        "ignoreChecks": [
+          "CIS-DI-0009"
+        ]
+      },
+      "scan": {
+        "enabled": true,
+        "severities": [
+          {
+            "level": "HIGH",
+            "action": "error"
+          }
+        ]
+      }
+    },
+    {
+      "name": "dubodubonduponey/samba",
+      "source": {
+        "domain": "docker.io",
+        "name": "dubodubonduponey/samba",
+        "version": "bookworm-2025-05-01",
+        "digest": "sha256:f50a5cfc8d95657f4046a28e2d661fc443b030f27635b278cf125c7f8aa2e907"
+      },
+      "destination": {
+        "domain": "ghcr.io",
+        "name": "farcloser/samba",
+        "version": "v2025",
+        "digest": "sha256:9719757c636ffeac6e6783910e937c917d2d2931273e2e87b3b0e8fce27d2797"
+      },
+      "audit": {
+        "enabled": true,
+        "ignoreChecks": [
+          "CIS-DI-0009"
+        ]
+      },
+      "scan": {
+        "enabled": true,
+        "severities": [
+          {
+            "level": "HIGH",
+            "action": "error"
+          }
+        ]
+      }
+    },
+    {
+      "name": "dubodubonduponey/spotify",
+      "source": {
+        "domain": "docker.io",
+        "name": "dubodubonduponey/spotify",
+        "version": "bookworm-2025-05-01",
+        "digest": "sha256:5a65e4c07c906631261a0b0e9d1b9584e1bafaf3936ad17e33c240de86e27f76"
+      },
+      "destination": {
+        "domain": "ghcr.io",
+        "name": "farcloser/spotify",
+        "version": "v2025",
+        "digest": "sha256:bf902aa2fe271e31f36623762ef1f50e6e880de18b29da3f06a5cad897203247"
+      },
+      "audit": {
+        "enabled": true,
+        "ignoreChecks": [
+          "CIS-DI-0009"
+        ]
+      },
+      "scan": {
+        "enabled": true,
+        "severities": [
+          {
+            "level": "HIGH",
+            "action": "error"
+          }
+        ]
+      }
+    }
+  ]
+}
