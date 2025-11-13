@@ -19,60 +19,67 @@ import (
 
 	"github.com/farcloser/quark/sdk"
 
-	helpers2 "github.com/farcloser/gluon/helpers"
+	"github.com/farcloser/gluon/helpers"
 )
 
+type imageCheck struct {
+	index        int
+	versionCheck *sdk.VersionCheck
+}
+
+type updateStats struct {
+	updatedCount    int
+	skippedPinned   int
+	skippedMismatch int
+}
+
 // Execute runs the update plan with optional force flag.
-func Execute(ctx context.Context, force bool) error {
-	// ===========================================
-	// LOAD IMAGES MANIFEST
-	// ===========================================
-	manifest, err := helpers2.LoadImages("images.json")
+func Execute(ctx context.Context, manifestPath string, force bool) error {
+	manifest, err := helpers.Load(manifestPath)
 	if err != nil {
 		log.Fatal().Err(err).Msg("Failed to load images manifest")
 	}
 
-	// ===========================================
-	// RETRIEVE CREDENTIALS FROM 1PASSWORD
-	// ===========================================
+	checks := performVersionChecks(ctx, manifest)
+	syncs, stats := buildSyncPlan(ctx, manifest, checks, force)
 
-	sourceCreds, destCreds, err := helpers2.GetRegistryCredentials(ctx)
-	if err != nil {
-		log.Fatal().Err(err).Msg("Failed to retrieve registry credentials")
+	if stats.updatedCount > 0 {
+		executeSyncPlan(ctx, manifestPath, manifest, syncs, stats.updatedCount)
 	}
 
-	// ===========================================
-	// CREATE PLAN AND CHECK VERSIONS
-	// ===========================================
+	printSummary(stats)
+
+	return nil
+}
+
+func performVersionChecks(
+	ctx context.Context,
+	manifest *helpers.GluonManifest,
+) []imageCheck {
 	plan := sdk.NewPlan("update-and-sync")
-
-	// Configure registries
-	helpers2.ConfigureRegistries(plan, sourceCreds, destCreds)
-
-	// Build version checks for all images
-	type imageCheck struct {
-		index        int
-		versionCheck *sdk.VersionCheck
-	}
+	helpers.ConfigureRegistries(ctx, plan, manifest.Credentials)
 
 	var checks []imageCheck
 
 	for idx := range manifest.Images {
 		img := &manifest.Images[idx]
-
 		log.Info().Str("image", img.Name).Msg("checking for updates")
 
-		// Build source image
-		sourceImage := sdk.NewImage(img.Source.Name).
+		sourceImage, err := sdk.NewImage(img.Source.Name).
 			Domain(img.Source.Domain).
 			Version(img.Source.Version).
 			Digest(img.Source.Digest).
 			Build()
+		if err != nil {
+			log.Fatal().Err(err).Str("image", img.Name).Msg("failed to build source image")
+		}
 
-		// Add version check to plan
-		versionCheck := plan.VersionCheck(img.Name + "-version").
+		versionCheck, err := plan.VersionCheck(img.Name + "-version").
 			Source(sourceImage).
 			Build()
+		if err != nil {
+			log.Fatal().Err(err).Str("image", img.Name).Msg("failed to build version check")
+		}
 
 		checks = append(checks, imageCheck{
 			index:        idx,
@@ -80,129 +87,149 @@ func Execute(ctx context.Context, force bool) error {
 		})
 	}
 
-	// Execute all version checks
 	if err := plan.Execute(ctx); err != nil {
 		log.Fatal().Err(err).Msg("Version check execution failed")
 	}
 
-	// ===========================================
-	// PROCESS RESULTS AND BUILD SYNC PLAN
-	// ===========================================
+	return checks
+}
+
+func buildSyncPlan(
+	ctx context.Context,
+	manifest *helpers.GluonManifest,
+	checks []imageCheck,
+	force bool,
+) ([]helpers.ImageSync, updateStats) {
 	syncPlan := sdk.NewPlan("sync-audit-scan")
+	helpers.ConfigureRegistries(ctx, syncPlan, manifest.Credentials)
 
-	// Re-configure registries for sync plan
-	helpers2.ConfigureRegistries(syncPlan, sourceCreds, destCreds)
+	var syncs []helpers.ImageSync
 
-	updatedCount := 0
-	skippedPinned := 0
-	skippedMismatch := 0
+	stats := updateStats{}
 
-	var syncs []helpers2.ImageSync
+	_ = force // Parameter used for digest mismatch handling in VersionCheck
 
 	for _, check := range checks {
 		img := &manifest.Images[check.index]
 		versionCheck := check.versionCheck
 
-		// Skip pinned images
-		if img.Source.Pinned {
-			if versionCheck.UpdateAvailable() {
-				log.Warn().
-					Str("image", img.Name).
-					Str("current", versionCheck.CurrentVersion()).
-					Str("latest", versionCheck.LatestVersion()).
-					Str("digest", versionCheck.LatestDigest()).
-					Msg("⚠ UPDATE AVAILABLE (but image is pinned)")
-			}
-
-			skippedPinned++
-
+		if shouldSkipImage(img, versionCheck, &stats) {
 			continue
 		}
 
-		// Check for digest mismatch (tag mutation detection)
-		// VersionCheck already verified this and would have failed if force=false and digest mismatched
-		// If we got here, digest matched or wasn't provided or force=true
-		_ = force // Parameter used for digest mismatch handling in VersionCheck
-
-		// Check if update is available
 		if !versionCheck.UpdateAvailable() {
 			log.Info().Str("image", img.Name).Msg("✓ Up to date")
 
 			continue
 		}
 
-		// Update available!
-		log.Info().
+		processImageUpdate(syncPlan, manifest, img, versionCheck, check.index, &syncs)
+
+		stats.updatedCount++
+	}
+
+	return syncs, stats
+}
+
+func shouldSkipImage(img *helpers.ContainerImageConfig, versionCheck *sdk.VersionCheck, stats *updateStats) bool {
+	if !img.Source.Pinned {
+		return false
+	}
+
+	if versionCheck.UpdateAvailable() {
+		log.Warn().
 			Str("image", img.Name).
 			Str("current", versionCheck.CurrentVersion()).
 			Str("latest", versionCheck.LatestVersion()).
 			Str("digest", versionCheck.LatestDigest()).
-			Msg("→ Updating image")
-
-		// Update manifest
-		manifest.Images[check.index].Source.Version = versionCheck.LatestVersion()
-		manifest.Images[check.index].Source.Digest = versionCheck.LatestDigest()
-
-		// Create source and destination images for sync
-		sourceImage := sdk.NewImage(img.Source.Name).
-			Domain(img.Source.Domain).
-			Version(versionCheck.LatestVersion()).
-			Digest(versionCheck.LatestDigest()).
-			Build()
-
-		destImage := sdk.NewImage(img.Destination.Name).
-			Domain(img.Destination.Domain).
-			Version(img.Destination.Version).
-			Build()
-
-		// Add sync to plan
-		syncedDestImage := syncPlan.Sync(img.Name + "-sync").
-			Source(sourceImage).
-			Destination(destImage).
-			Build()
-
-		// Store reference for post-execution digest update
-		syncs = append(syncs, helpers2.ImageSync{
-			Index:       check.index,
-			SyncedImage: syncedDestImage,
-		})
-
-		// Add audit and scan operations
-		helpers2.AddAuditAndScan(syncPlan, img, syncedDestImage)
-
-		updatedCount++
+			Msg("⚠ UPDATE AVAILABLE (but image is pinned)")
 	}
 
-	// ===========================================
-	// EXECUTE SYNC PLAN
-	// ===========================================
+	stats.skippedPinned++
 
-	if updatedCount > 0 {
-		log.Info().Int("count", updatedCount).Msg("syncing updated images to GHCR")
+	return true
+}
 
-		if err := syncPlan.Execute(ctx); err != nil {
-			log.Fatal().Err(err).Msg("Sync plan execution failed")
-		}
+func processImageUpdate(
+	syncPlan *sdk.Plan,
+	manifest *helpers.GluonManifest,
+	img *helpers.ContainerImageConfig,
+	versionCheck *sdk.VersionCheck,
+	index int,
+	syncs *[]helpers.ImageSync,
+) {
+	log.Info().
+		Str("image", img.Name).
+		Str("current", versionCheck.CurrentVersion()).
+		Str("latest", versionCheck.LatestVersion()).
+		Str("digest", versionCheck.LatestDigest()).
+		Msg("→ Updating image")
 
-		// Update and save manifest with new digests
-		if err := helpers2.UpdateAndSaveManifest("images.json", manifest, syncs); err != nil {
-			log.Fatal().Err(err).Msg("Failed to save manifest")
-		}
+	manifest.Images[index].Source.Version = versionCheck.LatestVersion()
+	manifest.Images[index].Source.Digest = versionCheck.LatestDigest()
 
-		log.Info().Msg("✓ Manifest updated with new versions")
+	sourceImage, err := sdk.NewImage(img.Source.Name).
+		Domain(img.Source.Domain).
+		Version(versionCheck.LatestVersion()).
+		Digest(versionCheck.LatestDigest()).
+		Build()
+	if err != nil {
+		log.Fatal().Err(err).Str("image", img.Name).Msg("failed to build updated source image")
 	}
 
-	// ===========================================
-	// SUMMARY
-	// ===========================================
+	destImage, err := sdk.NewImage(img.Destination.Name).
+		Domain(img.Destination.Domain).
+		Version(img.Destination.Version).
+		Build()
+	if err != nil {
+		log.Fatal().Err(err).Str("image", img.Name).Msg("failed to build destination image")
+	}
 
+	syncedDestImage, err := syncPlan.Sync(img.Name + "-sync").
+		Source(sourceImage).
+		Destination(destImage).
+		Build()
+	if err != nil {
+		log.Fatal().Err(err).Str("image", img.Name).Msg("failed to build sync operation")
+	}
+
+	*syncs = append(*syncs, helpers.ImageSync{
+		Index:   index,
+		SyncOp:  syncedDestImage,
+		DestImg: destImage,
+	})
+
+	helpers.AddAuditAndScan(syncPlan, img, syncedDestImage, destImage)
+}
+
+func executeSyncPlan(
+	ctx context.Context,
+	manifestPath string,
+	manifest *helpers.GluonManifest,
+	syncs []helpers.ImageSync,
+	updatedCount int,
+) {
+	log.Info().Int("count", updatedCount).Msg("syncing updated images to GHCR")
+
+	syncPlan := sdk.NewPlan("sync-audit-scan")
+
+	if err := syncPlan.Execute(ctx); err != nil {
+		log.Fatal().Err(err).Msg("Sync plan execution failed")
+	}
+
+	if err := helpers.UpdateAndSaveManifest(manifestPath, manifest, syncs); err != nil {
+		log.Fatal().Err(err).Msg("Failed to save manifest")
+	}
+
+	log.Info().Msg("✓ Manifest updated with new versions")
+}
+
+func printSummary(stats updateStats) {
 	log.Info().Msg("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━")
 	log.Info().
-		Int("updated", updatedCount).
-		Int("pinned", skippedPinned).
-		Int("mismatch", skippedMismatch).
+		Int("updated", stats.updatedCount).
+		Int("pinned", stats.skippedPinned).
+		Int("mismatch", stats.skippedMismatch).
 		Msg("✓ Update complete")
 	log.Info().Msg("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━")
-
-	return nil
 }

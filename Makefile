@@ -85,7 +85,7 @@ lint-shell: $(call recursive_wildcard,$(MAKEFILE_DIR)/,*.sh)
 lint-commits:
 	$(call title, $@)
 	@cd $(MAKEFILE_DIR) \
-		&& git config --unset-all gpg.ssh.allowedSignersFile hack/allowed_signers \
+		&& { git config --unset-all gpg.ssh.allowedSignersFile hack/allowed_signers || true; } \
 		&& git config --add gpg.ssh.allowedSignersFile hack/allowed_signers \
 		&& git-validation $(VERBOSE_FLAG) -run DCO,short-subject,dangling-whitespace -range "$(LINT_COMMIT_RANGE)"
 	$(call footer, $@)
@@ -203,10 +203,20 @@ test-unit-race:
 	lint-commits lint-go lint-go-all lint-headers lint-licenses lint-licenses-all lint-mod lint-shell lint-yaml \
 	fix-go fix-go-all fix-mod \
 	test-unit test-unit-race test-unit-bench \
-	refresh deploy destroy dry-run favicon
+	refresh deploy destroy dry-run favicon \
+	build install clean
 
 # Default target
 .DEFAULT_GOAL := help
+
+# Binary name
+BINARY_NAME=gluon
+BINARY_PATH=./bin/$(BINARY_NAME)
+
+# Go parameters
+GOCMD=go
+GOBUILD=$(GOCMD) build
+GOINSTALL=$(GOCMD) install
 
 #lint: ## Validate Vector configuration files
 #	@./scripts/lint-vector.sh
@@ -227,3 +237,19 @@ favicon:
 	@rm /tmp/favicon-*.png
 	@echo "✓ favicon.ico generated at config/imgs/favicon.ico"
 	$(call footer, $@)
+
+build: ## Build the binary
+	@echo "Building $(BINARY_NAME)..."
+	@mkdir -p bin
+	$(GOBUILD) -o $(BINARY_PATH) ./cmd/$(BINARY_NAME)
+	@echo "Binary built: $(BINARY_PATH)"
+
+install: ## Install to GOPATH/bin
+	@echo "Installing $(BINARY_NAME)..."
+	$(GOINSTALL) ./cmd/$(BINARY_NAME)
+	@echo "Installed to $$(go env GOPATH)/bin/$(BINARY_NAME)"
+
+clean: ## Clean build artifacts
+	@echo "Cleaning..."
+	@rm -rf bin/
+	@echo "Clean complete"

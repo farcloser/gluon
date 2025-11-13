@@ -2,11 +2,11 @@
 //
 // Workflow:
 //  1. Run: gluon sync
-//  2. For each image in images.json:
+//  2. For each image in gluon.json:
 //     - Sync from source to destination
 //     - Run Dockle audit
 //     - Run Trivy scan
-//  3. Update images.json with destination digests
+//  3. Update gluon.json with destination digests
 //
 // Behavior:
 //   - Syncs all images unconditionally
@@ -29,27 +29,18 @@ func Execute(ctx context.Context, manifestPath string) error {
 	// ===========================================
 	// LOAD IMAGES MANIFEST
 	// ===========================================
-	manifest, err := helpers.LoadImages(manifestPath)
+	manifest, err := helpers.Load(manifestPath)
 	if err != nil {
 		log.Fatal().Err(err).Msg("Failed to load images manifest")
 	}
 
 	// ===========================================
-	// RETRIEVE CREDENTIALS FROM 1PASSWORD
-	// ===========================================
-
-	sourceCreds, destCreds, err := helpers.GetRegistryCredentials(ctx)
-	if err != nil {
-		log.Fatal().Err(err).Msg("Failed to retrieve registry credentials")
-	}
-
-	// ===========================================
-	// CREATE PLAN
+	// CREATE PLAN AND CONFIGURE REGISTRIES
 	// ===========================================
 	plan := sdk.NewPlan("sync-audit-scan")
 
-	// Configure registries
-	helpers.ConfigureRegistries(plan, sourceCreds, destCreds)
+	// Retrieve credentials from 1Password and configure registries
+	helpers.ConfigureRegistries(ctx, plan, manifest.Credentials)
 
 	// ===========================================
 	// BUILD OPERATIONS FOR EACH IMAGE
@@ -64,32 +55,42 @@ func Execute(ctx context.Context, manifestPath string) error {
 		log.Info().Str("image", img.Name).Msg("processing image")
 
 		// Build source image
-		sourceImage := sdk.NewImage(img.Source.Name).
+		sourceImage, err := sdk.NewImage(img.Source.Name).
 			Domain(img.Source.Domain).
 			Version(img.Source.Version).
 			Digest(img.Source.Digest).
 			Build()
+		if err != nil {
+			log.Fatal().Err(err).Str("image", img.Name).Msg("failed to build source image")
+		}
 
 		// Build destination image
-		destImage := sdk.NewImage(img.Destination.Name).
+		destImage, err := sdk.NewImage(img.Destination.Name).
 			Domain(img.Destination.Domain).
 			Version(img.Destination.Version).
 			Build()
+		if err != nil {
+			log.Fatal().Err(err).Str("image", img.Name).Msg("failed to build destination image")
+		}
 
 		// Sync operation
-		syncedImage := plan.Sync(img.Name + "-sync").
+		syncedImage, err := plan.Sync(img.Name + "-sync").
 			Source(sourceImage).
 			Destination(destImage).
 			Build()
+		if err != nil {
+			log.Fatal().Err(err).Str("image", img.Name).Msg("failed to build sync operation")
+		}
 
 		// Store reference for post-execution digest update
 		syncs = append(syncs, helpers.ImageSync{
-			Index:       idx,
-			SyncedImage: syncedImage,
+			Index:   idx,
+			SyncOp:  syncedImage,
+			DestImg: destImage,
 		})
 
 		// Add audit and scan operations
-		helpers.AddAuditAndScan(plan, img, syncedImage)
+		helpers.AddAuditAndScan(plan, img, syncedImage, destImage)
 	}
 
 	// ===========================================
